@@ -20,7 +20,8 @@ RUN make install DESTDIR=/tmp/installroot
 
 FROM alpine:3.24
 
-RUN apk add --no-cache \
+RUN apk upgrade --no-cache && \
+    apk add --no-cache \
      dovecot dovecot-lmtpd dovecot-sqlite dovecot-pigeonhole-plugin dovecot-pigeonhole-plugin-ldap dovecot-fts-flatcurve postfix xapian-core icu-libs sqlite-libs
 
 # Copy compiled plugin from builder stage
