@@ -1,5 +1,5 @@
 # ---- STAGE 1: build fts_xapian ----
-FROM alpine:3.22 AS builder
+FROM alpine:3.24 AS builder
 
 # Install build dependencies
 RUN apk add --no-cache \
@@ -18,7 +18,7 @@ RUN make install DESTDIR=/tmp/installroot
 
 # ---- STAGE 2: runtime ----
 
-FROM alpine:3.22
+FROM alpine:3.24
 
 RUN apk add --no-cache \
      dovecot dovecot-lmtpd dovecot-sqlite dovecot-pigeonhole-plugin dovecot-pigeonhole-plugin-ldap dovecot-fts-flatcurve postfix xapian-core icu-libs sqlite-libs
