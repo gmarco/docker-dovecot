@@ -12,18 +12,19 @@ inventory() {
 }
 
 release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-  --jq '[.[] | select(.draft == false and .prerelease == false) | select(any(.assets[]; .name == "package-inventory.txt"))] | first // empty')"
+  --jq '[.[] | select(.draft == false and .prerelease == false) | select(any(.assets[]; .name == "package-inventory.txt" or .label == "package-inventory.txt"))] | first // empty')"
 baseline_tag=""
 has_manifest=false
 
 if [[ -n "$release_json" ]]; then
   has_manifest=true
   baseline_tag="$(jq -r '.tag_name' <<<"$release_json")"
+  asset_name="$(jq -r '.assets[] | select(.name == "package-inventory.txt" or .label == "package-inventory.txt") | .name' <<<"$release_json" | head -n1)"
   gh release download "$baseline_tag" \
     --repo "$GITHUB_REPOSITORY" \
-    --pattern package-inventory.txt \
+    --pattern "$asset_name" \
     --dir "$baseline_dir"
-  cp "$baseline_dir/package-inventory.txt" "$RUNNER_TEMP/baseline.txt"
+  cp "$baseline_dir/$asset_name" "$RUNNER_TEMP/baseline.txt"
 else
   baseline_tag="$FALLBACK_TAG"
   docker pull "${image}:${baseline_tag}"
@@ -65,8 +66,9 @@ fi
 
 if cmp -s "$RUNNER_TEMP/baseline.txt" "$RUNNER_TEMP/comparison.txt"; then
   if [[ "$has_manifest" == false ]]; then
+    cp "$RUNNER_TEMP/current.txt" "$RUNNER_TEMP/package-inventory.txt"
     gh release upload "$baseline_tag" \
-      "$RUNNER_TEMP/current.txt#package-inventory.txt" \
+      "$RUNNER_TEMP/package-inventory.txt" \
       --repo "$GITHUB_REPOSITORY"
     echo "Initial package inventory recorded on release ${baseline_tag}; no image update needed."
   else
@@ -105,9 +107,10 @@ EOF
 
 docker tag "$candidate" "${image}:${image_tag}"
 docker push "${image}:${image_tag}"
+cp "$RUNNER_TEMP/current.txt" "$RUNNER_TEMP/package-inventory.txt"
 
 if gh release view "$image_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-  gh release upload "$image_tag" "$RUNNER_TEMP/current.txt" \
+  gh release upload "$image_tag" "$RUNNER_TEMP/package-inventory.txt" \
     --repo "$GITHUB_REPOSITORY" --clobber
 else
   gh release create "$image_tag" \
@@ -115,7 +118,7 @@ else
     --target "$GITHUB_SHA" \
     --title "$image_tag" \
     --notes-file "$RUNNER_TEMP/release-notes.md" \
-    "$RUNNER_TEMP/current.txt#package-inventory.txt"
+    "$RUNNER_TEMP/package-inventory.txt"
 fi
 
 echo "Published ${image}:${image_tag} and created the matching GitHub Release."
