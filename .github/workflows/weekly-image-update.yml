@@ -1,0 +1,30 @@
+name: Weekly image update
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: weekly-image-update
+  cancel-in-progress: false
+
+jobs:
+  check-and-publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      FALLBACK_TAG: alpine-3.24-2.4.5
+      PRIMARY_PACKAGE: dovecot
+      BUILD_STAGE: builder
+      EXTERNAL_GIT_REPO: https://github.com/grosjo/fts-xapian.git
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Check package versions and publish if changed
+        run: bash .github/scripts/weekly-image-update.sh
